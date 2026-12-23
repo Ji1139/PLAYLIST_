@@ -101,6 +101,9 @@ video{display:block;width:100%;max-height:72vh;background:#171717;border-radius:
 .inventory-grid{position:relative;top:6px}
 .inventory-grid{position:relative;top:6px}
 #addPanel{max-height:calc(100svh - 90px);overflow-y:auto}
+.slot.filled{width:min(56px,100%);height:auto;aspect-ratio:1/1;justify-self:center;align-self:center;padding:0;border:0;background:transparent;box-shadow:none}
+.slot .disc{position:absolute;inset:0;border-radius:50%;overflow:hidden;transform:translateZ(0)}
+.slot.filled .disc img{display:block;width:100%;height:100%;border:0;box-shadow:none;border-radius:0}
 </style>
 </head>
 <body>
@@ -178,7 +181,7 @@ async function enterLibrary(){document.getElementById('library').style.display='
 function showCover(){document.getElementById('library').style.display='block'}
 function toggleAdd(){const p=document.getElementById('addPanel');p.style.display=p.style.display==='block'?'none':'block'}
 function toggleEdit(){editMode=!editMode;document.body.classList.toggle('editing',editMode);document.getElementById('editToggle').textContent=editMode?'수정 완료':'수정하기';render()}
-let cropImageURL=null,coverImage=null;
+let cropImageURL=null,coverImage=null,editMode=false;
 function loadCoverPreview(file){const box=document.getElementById('coverEditor');coverImage=null;box.classList.remove('has-image');for(const [id,v] of [['coverZoom',100],['coverX',50],['coverY',50]])document.getElementById(id).value=v;if(!file)return;const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{URL.revokeObjectURL(url);coverImage=img;box.classList.add('has-image');drawCover()};img.onerror=()=>{URL.revokeObjectURL(url);alert('이 사진은 열 수 없어. 다른 사진을 골라줘.')};img.src=url}
 function drawCover(){if(!coverImage)return;const c=document.getElementById('coverPreview'),g=c.getContext('2d'),k=Math.max(c.width/coverImage.naturalWidth,c.height/coverImage.naturalHeight)*document.getElementById('coverZoom').value/100,w=coverImage.naturalWidth*k,h=coverImage.naturalHeight*k;g.fillStyle='#111';g.fillRect(0,0,c.width,c.height);g.drawImage(coverImage,(c.width-w)*document.getElementById('coverX').value/100,(c.height-h)*document.getElementById('coverY').value/100,w,h)}
 function loadThumbPreview(file){const img=document.getElementById('cropPreviewImage');if(cropImageURL)URL.revokeObjectURL(cropImageURL);if(!file){img.classList.remove('ready');return}cropImageURL=URL.createObjectURL(file);img.src=cropImageURL;img.classList.add('ready');document.querySelector('.crop-editor:not(#coverEditor)').classList.add('has-image');updateCropPreview()}
@@ -212,7 +215,7 @@ async function render(){
   slot.className='slot'+(item?' filled':' empty-slot');slot.type='button';
   if(item){
    const imageSrc=item.thumbUrl||(item.thumb?URL.createObjectURL(item.thumb):null);
-   if(imageSrc){const img=document.createElement('img');img.src=imageSrc;img.alt=item.title;img.style.transform=`scale(${Number(item.zoom||1)>10?Number(item.zoom||100)/100:Number(item.zoom||1)})`;img.style.objectPosition=`${item.cropX??50}% ${item.cropY??50}%`;slot.appendChild(img)}
+   if(imageSrc){const img=document.createElement('img');img.src=imageSrc;img.alt=item.title;img.style.transform=`scale(${Number(item.zoom||1)>10?Number(item.zoom||100)/100:Number(item.zoom||1)})`;img.style.objectPosition=`${item.cropX??50}% ${item.cropY??50}%`;const disc=document.createElement('span');disc.className='disc';disc.appendChild(img);slot.appendChild(disc)}
    else{slot.textContent='♫';slot.style.color='#8c7956'}
    slot.title=item.title;slot.onclick=()=>{if(!editMode)openPlayer(item.id)};
    const del=document.createElement('button');del.className='slot-delete';del.type='button';del.textContent='×';del.title='삭제';del.onclick=e=>{e.stopPropagation();deleteVideo(item.id)};slot.appendChild(del);
