@@ -160,7 +160,7 @@ function localPut(item){return new Promise((resolve,reject)=>{const r=tx('readwr
 function localDelete(id){return new Promise((resolve,reject)=>{const r=tx('readwrite').delete(id);r.onsuccess=resolve;r.onerror=()=>reject(r.error)})}
 function setSyncStatus(message,isError=false){const el=document.getElementById('syncStatus');if(el){el.textContent=message;el.style.color=isError?'#a33':'#6f765d'}}
 function apiHeaders(extra={}){return {'apikey':SUPABASE_KEY,...extra}}
-async function api(path,options={}){const res=await fetch(SUPABASE_URL+path,{...options,headers:apiHeaders(options.headers||{})});if(!res.ok){let detail='';try{detail=await res.text()}catch(e){}throw new Error('Supabase '+res.status+': '+detail.slice(0,500))}if(res.status===204)return null;const body=await res.text();return body?JSON.parse(body):null}
+async function api(path,options={}){let res;try{res=await fetch(SUPABASE_URL+path,{...options,headers:apiHeaders(options.headers||{})})}catch(e){throw new Error('브라우저 네트워크 요청 실패: '+(e&&e.message?e.message:String(e))+' · 주소: '+SUPABASE_URL+path)}if(!res.ok){let detail='';try{detail=await res.text()}catch(e){}throw new Error('Supabase HTTP '+res.status+' '+res.statusText+': '+detail.slice(0,500))}if(res.status===204)return null;const body=await res.text();try{return body?JSON.parse(body):null}catch(e){throw new Error('Supabase 응답 JSON 해석 실패: '+body.slice(0,300))}}
 function encodeObjectPath(path){return path.split('/').map(encodeURIComponent).join('/')}
 function publicURL(path){return SUPABASE_URL+'/storage/v1/object/public/'+encodeURIComponent(BUCKET)+'/'+encodeObjectPath(path)}
 function objectPathFromPublicURL(url){if(!url)return null;const marker='/storage/v1/object/public/'+encodeURIComponent(BUCKET)+'/';const at=url.indexOf(marker);return at<0?null:url.slice(at+marker.length).split('/').map(x=>decodeURIComponent(x)).join('/')}
@@ -175,6 +175,7 @@ function toggleAdd(){const p=document.getElementById('addPanel');p.style.display
 function toggleEdit(){editMode=!editMode;document.body.classList.toggle('editing',editMode);document.getElementById('editToggle').textContent=editMode?'수정 완료':'수정하기';render()}
 function loadThumbPreview(file){const img=document.getElementById('cropPreviewImage');if(cropImageURL)URL.revokeObjectURL(cropImageURL);if(!file){img.classList.remove('ready');return}cropImageURL=URL.createObjectURL(file);img.src=cropImageURL;img.classList.add('ready');document.querySelector('.crop-editor').classList.add('has-image');updateCropPreview()}
 function updateCropPreview(){const img=document.getElementById('cropPreviewImage');img.style.transform=`scale(${Number(document.getElementById('cropZoom').value)/100})`;img.style.objectPosition=`${document.getElementById('cropX').value}% ${document.getElementById('cropY').value}%`}
+function extension(file,fallback){const name=file&&file.name?file.name:'';const match=name.match(/\.([a-z0-9]{1,8})$/i);return (match?match[1]:fallback).toLowerCase()}
 async function saveVideo(){
  const title=document.getElementById('videoTitle').value.trim(),file=document.getElementById('videoFile').files[0],thumb=document.getElementById('videoThumb').files[0],captions=document.getElementById('videoCaptions').value.trim();
  if(!title||!file||!thumb){alert('플리 이름, 영상 파일, 미리보기 이미지를 모두 선택해줘.');return}
