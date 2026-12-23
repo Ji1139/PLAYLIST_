@@ -117,7 +117,7 @@ video{display:block;width:100%;max-height:72vh;background:#171717;border-radius:
       <label>플리 이름</label><input id="videoTitle" placeholder="플레이리스트 이름">
       <label>음향 파일 (영상도 가능)</label><input id="videoFile" type="file">
       <label>영상처럼 크게 보일 사진</label><input id="videoCover" type="file" accept="image/*" onchange="loadCoverPreview(this.files[0])">
-      <img id="coverPreview" alt="재생 화면 사진" hidden style="width:100%;aspect-ratio:16/9;object-fit:contain;background:#111;border-radius:10px;margin-top:9px" onload="this.hidden=false">
+      <div id="coverEditor" class="crop-editor"><canvas id="coverPreview" width="1280" height="720" style="display:block;width:100%;background:#111;border-radius:10px"></canvas><label>확대 / 축소</label><input id="coverZoom" type="range" min="30" max="300" value="100" oninput="drawCover()"><label>가로 위치</label><input id="coverX" type="range" min="0" max="100" value="50" oninput="drawCover()"><label>세로 위치</label><input id="coverY" type="range" min="0" max="100" value="50" oninput="drawCover()"></div>
       <label>미리보기 이미지</label><input id="videoThumb" type="file" accept="image/*" onchange="loadThumbPreview(this.files[0])">
       <div class="crop-editor">
         <div class="crop-preview"><img id="cropPreviewImage" alt="미리보기 자르기"></div>
@@ -178,8 +178,10 @@ async function enterLibrary(){document.getElementById('library').style.display='
 function showCover(){document.getElementById('library').style.display='block'}
 function toggleAdd(){const p=document.getElementById('addPanel');p.style.display=p.style.display==='block'?'none':'block'}
 function toggleEdit(){editMode=!editMode;document.body.classList.toggle('editing',editMode);document.getElementById('editToggle').textContent=editMode?'수정 완료':'수정하기';render()}
-let cropImageURL=null,coverURL=null;function loadCoverPreview(file){const img=document.getElementById('coverPreview');if(coverURL)URL.revokeObjectURL(coverURL);coverURL=null;img.hidden=true;img.removeAttribute('src');if(file){coverURL=URL.createObjectURL(file);img.src=coverURL;img.hidden=false}}
-function loadThumbPreview(file){const img=document.getElementById('cropPreviewImage');if(cropImageURL)URL.revokeObjectURL(cropImageURL);if(!file){img.classList.remove('ready');return}cropImageURL=URL.createObjectURL(file);img.src=cropImageURL;img.classList.add('ready');document.querySelector('.crop-editor').classList.add('has-image');updateCropPreview()}
+let cropImageURL=null,coverImage=null;
+function loadCoverPreview(file){const box=document.getElementById('coverEditor');coverImage=null;box.classList.remove('has-image');for(const [id,v] of [['coverZoom',100],['coverX',50],['coverY',50]])document.getElementById(id).value=v;if(!file)return;const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{URL.revokeObjectURL(url);coverImage=img;box.classList.add('has-image');drawCover()};img.onerror=()=>{URL.revokeObjectURL(url);alert('이 사진은 열 수 없어. 다른 사진을 골라줘.')};img.src=url}
+function drawCover(){if(!coverImage)return;const c=document.getElementById('coverPreview'),g=c.getContext('2d'),k=Math.max(c.width/coverImage.naturalWidth,c.height/coverImage.naturalHeight)*document.getElementById('coverZoom').value/100,w=coverImage.naturalWidth*k,h=coverImage.naturalHeight*k;g.fillStyle='#111';g.fillRect(0,0,c.width,c.height);g.drawImage(coverImage,(c.width-w)*document.getElementById('coverX').value/100,(c.height-h)*document.getElementById('coverY').value/100,w,h)}
+function loadThumbPreview(file){const img=document.getElementById('cropPreviewImage');if(cropImageURL)URL.revokeObjectURL(cropImageURL);if(!file){img.classList.remove('ready');return}cropImageURL=URL.createObjectURL(file);img.src=cropImageURL;img.classList.add('ready');document.querySelector('.crop-editor:not(#coverEditor)').classList.add('has-image');updateCropPreview()}
 function updateCropPreview(){const img=document.getElementById('cropPreviewImage');img.style.transform=`scale(${Number(document.getElementById('cropZoom').value)/100})`;img.style.objectPosition=`${document.getElementById('cropX').value}% ${document.getElementById('cropY').value}%`}
 function extension(file,fallback){const name=file&&file.name?file.name:'';const match=name.match(/\.([a-z0-9]{1,8})$/i);return (match?match[1]:fallback).toLowerCase()}
 async function saveVideo(){
@@ -192,10 +194,10 @@ async function saveVideo(){
  const id=crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(16).slice(2),videoPath='videos/'+(isAudio?'audio-':'')+id+'.'+extension(file,isAudio?'m4a':'mp4'),coverPath='thumbs/cover-'+id,thumbPath='thumbs/'+id+'.'+extension(thumb,'jpg');
  const btn=document.querySelector('#addPanel .pill.green');if(btn){btn.disabled=true;btn.textContent='업로드 중…'}
  try{
-  await uploadObject(videoPath,file);await uploadObject(thumbPath,thumb);if(isAudio)await uploadObject(coverPath,cover);
+  await uploadObject(videoPath,file);await uploadObject(thumbPath,thumb);if(isAudio){if(!coverImage)throw new Error('재생 화면 사진을 다시 골라줘.');const shot=await new Promise(r=>document.getElementById('coverPreview').toBlob(r,'image/jpeg',0.92));await uploadObject(coverPath,shot)}
   const nextOrder=remoteItemsCache.reduce((n,v)=>Math.max(n,Number(v.order)||0),-1)+1;
   await api('/rest/v1/'+TABLE,{method:'POST',headers:{'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({id,title,storage_path:videoPath,thumb_url:publicURL(thumbPath),captions,zoom:Number(document.getElementById('cropZoom').value)/100,crop_x:Number(document.getElementById('cropX').value),crop_y:Number(document.getElementById('cropY').value),sort_order:nextOrder})});
-  document.getElementById('videoTitle').value='';document.getElementById('videoFile').value='';document.getElementById('videoThumb').value='';document.getElementById('videoCover').value='';loadCoverPreview(null);document.getElementById('videoCaptions').value='';document.querySelector('.crop-editor').classList.remove('has-image');document.getElementById('cropPreviewImage').classList.remove('ready');document.getElementById('addPanel').style.display='none';await refreshRemote();
+  document.getElementById('videoTitle').value='';document.getElementById('videoFile').value='';document.getElementById('videoThumb').value='';document.getElementById('videoCover').value='';loadCoverPreview(null);document.getElementById('videoCaptions').value='';document.querySelector('.crop-editor:not(#coverEditor)').classList.remove('has-image');document.getElementById('cropPreviewImage').classList.remove('ready');document.getElementById('addPanel').style.display='none';await refreshRemote();
  }catch(err){console.error(err);alert('업로드에 실패했어. '+err.message+'\n저장 공간, 파일 크기, Supabase 정책을 확인해 줘.');try{await removeObjects([videoPath,thumbPath,isAudio?coverPath:null])}catch(cleanupError){console.warn('업로드 임시 파일 정리 실패',cleanupError)}}
  finally{if(btn){btn.disabled=false;btn.textContent='보관'}}
 }
